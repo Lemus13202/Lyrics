@@ -64,7 +64,7 @@ public class LyricsHud {
     public static void render(GuiGraphicsExtractor g, DeltaTracker dt) {
         Minecraft mc = Minecraft.getInstance();
         Config c = Config.get();
-        if (!c.enabled || mc.options.hideGui || mc.player == null) return;
+if (!c.enabled || mc.player == null) return;
         Media.Track t = Media.track();
         if (t == null) return;
 
