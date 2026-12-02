@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "id": "lyricsoverlay",
+  "version": "${version}",
+  "name": "Lyrics Overlay",
+  "description": "Client-side synced lyrics overlay for Spotify, YouTube and any Windows media player.",
+  "authors": ["you"],
+  "license": "MIT",
+  "environment": "client",
+  "entrypoints": { "client": ["com.example.lyrics.LyricsMod"] },
+  "depends": {
+    "fabricloader": ">=0.20.1",
+    "minecraft": "~26.3",
+    "java": ">=25",
+    "fabric-api": "*"
+  }
+}
