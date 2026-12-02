@@ -22,7 +22,7 @@ public class LyricsMod implements ClientModInitializer {
         KeyMappingHelper.registerKeyMapping(openKey);
 
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
-            while (openKey.consumeClick()) mc.setScreen(new SettingsScreen(mc.screen));
+          while (openKey.consumeClick()) mc.setScreenAndShow(new SettingsScreen(mc.gui.screen()));
         });
 
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(ID, "lyrics"), LyricsHud::render);
