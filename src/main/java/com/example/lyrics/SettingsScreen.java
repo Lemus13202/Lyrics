@@ -70,6 +70,6 @@ public class SettingsScreen extends Screen {
     @Override
     public void onClose() {
         Config.save();
-        if (minecraft != null) minecraft.setScreen(parent);
+        if (minecraft != null) minecraft.setScreenAndShow(parent);
     }
 }
