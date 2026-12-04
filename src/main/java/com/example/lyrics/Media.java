@@ -69,6 +69,7 @@ public class Media {
             if (!key.equals(lastKey)) {
                 lastKey = key;
                 Lyrics.load(t.title(), t.artist(), dur);
+                Bpm.lookup(t.title(), t.artist(), dur);
             }
         } catch (Exception ignored) { }
     }

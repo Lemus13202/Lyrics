@@ -284,6 +284,7 @@ public class LyricsHud {
         long now = System.currentTimeMillis();
         List<Lyrics.Line> ls = Lyrics.lines();
         long pos = t.position(c.syncOffsetMs);
+        if (c.autoBpm && Bpm.found > 0f && !Bpm.aligned && !ls.isEmpty()) Bpm.align(ls, c);
         curBeats = (pos - c.beatOffsetMs - c.beatNudgeMs) * Math.max(30.0, c.bpm) / 60000.0;
         int cur = -1;
         for (int i = 0; i < ls.size(); i++) { if (ls.get(i).timeMs() <= pos) cur = i; else break; }

@@ -59,6 +59,7 @@ public class SettingsScreen extends Screen {
         TAPS.add(now);
         while (TAPS.size() > 8) TAPS.remove(0);
         if (TAPS.size() >= 3) {
+            Bpm.aligned = true;
             double avgMs = (TAPS.get(TAPS.size() - 1) - TAPS.get(0)) / 1_000_000.0 / (TAPS.size() - 1);
             c.bpm = (float) Math.max(40.0, Math.min(240.0, 60000.0 / avgMs));
             Media.Track tr = Media.track();
@@ -154,6 +155,14 @@ public class SettingsScreen extends Screen {
             slider(lx, y0 + 3 * s, "Beat BPM", "%.0f", 60, 200, c.bpm, v -> c.bpm = (float) v);
             addRenderableWidget(Button.builder(Component.literal("Tap tempo (" + Math.round(c.bpm) + ")"), b -> tap(c)).bounds(rx, y0 + 3 * s, 150, 20).build());
             slider(lx, y0 + 4 * s, "Beat nudge", "%.0f ms", -250, 250, c.beatNudgeMs, v -> c.beatNudgeMs = (int) Math.round(v));
+            addRenderableWidget(Button.builder(Component.literal("Re-align beat"), b -> Bpm.aligned = false).bounds(rx, y0 + 4 * s, 150, 20).build());
+            addRenderableWidget(cycle(lx, y0 + 5 * s, () -> {
+                c.autoBpm = !c.autoBpm;
+                if (c.autoBpm) {
+                    Media.Track tr = Media.track();
+                    if (tr != null) Bpm.lookup(tr.title(), tr.artist(), tr.durMs());
+                }
+            }, () -> "Auto BPM: " + (c.autoBpm ? "ON" + (Bpm.found > 0f ? " (" + Math.round(Bpm.found) + ")" : "") : "OFF")));
         }
 
         addRenderableWidget(Button.builder(Component.literal("Reset all"), b -> { Config.reset(); open(page); }).bounds(lx, y0 + 6 * s, 150, 20).build());

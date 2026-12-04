@@ -30,7 +30,7 @@ public class Lyrics {
     public static List<Line> lines() { return lines; }
     public static String status() { return status; }
 
-    private static String clean(String s) {
+    static String clean(String s) {
         return s.replaceAll("(?i)\\s*[(\\[][^)\\]]*(official|lyrics?|video|audio|visualizer|hd|4k|mv)[^)\\]]*[)\\]]", "")
                 .replaceAll("(?i)\\s*-\\s*topic$", "").trim();
     }
