@@ -203,7 +203,7 @@ public class LyricsHud {
 
         float lineH = mc.font.lineHeight;
         float rowH = lineH * 1.6f + c.lineSpacing;
-        double amp = c.motion == 1 ? c.motionAmount : 0.0;
+        double amp = c.motionAmount;
         double sp = Math.max(0.1, c.motionSpeed);
 
         g.pose().pushMatrix();
@@ -216,8 +216,22 @@ public class LyricsHud {
                 float xc = x0 + acc + ww[k] / 2f;
                 acc += ww[k] + space;
                 double ph = now / (700.0 / sp);
-                float yo = (float) (Math.sin(ph + k * 0.9 + r) * 3.0 * amp);
-                float ang = (float) (Math.sin(ph * 0.8 + k * 1.3) * 0.10 * amp);
+                float yo = 0f, ang = 0f;
+                switch (c.motion) {
+                    case 0 -> { }
+                    case 1 -> {   // floating
+                        yo = (float) (Math.sin(ph + k * 0.9 + r) * 3.0 * amp);
+                        ang = (float) (Math.sin(ph * 0.8 + k * 1.3) * 0.10 * amp);
+                    }
+                    case 2 -> {   // ripple: a wave travels across the words
+                        yo = (float) (Math.sin(ph * 1.6 - xc * 0.05) * 6.0 * amp);
+                        ang = (float) (Math.cos(ph * 1.6 - xc * 0.05) * 0.12 * amp);
+                    }
+                    case 3 -> {   // bounce: words hop one after another
+                        yo = (float) (-Math.abs(Math.sin(ph * 1.5 - k * 0.6)) * 7.0 * amp);
+                    }
+                    default -> ang = (float) (Math.sin(k * 1.3) * 0.07);   // block motions: just a slight scatter
+                }
                 int color;
                 int alpha;
                 if (k == active) { color = Config.hl(c); alpha = 255; }
@@ -233,6 +247,27 @@ public class LyricsHud {
         }
         g.pose().popMatrix();
     }
+
+    /** Whole-block motions (sway, orbit, beat, shake). Call blockEnd afterwards when this returns true. */
+    static boolean blockStart(GuiGraphicsExtractor g, Config c, float px, float py, long now) {
+        if (c.motion < 4) return false;
+        double sp = Math.max(0.1, c.motionSpeed), amp = c.motionAmount, ph = now / (700.0 / sp);
+        g.pose().pushMatrix();
+        g.pose().translate(px, py);
+        switch (c.motion) {
+            case 4 -> g.pose().rotate((float) (Math.sin(ph) * 0.08 * amp));
+            case 5 -> g.pose().translate((float) (Math.cos(ph) * 8.0 * amp), (float) (Math.sin(ph) * 5.0 * amp));
+            case 6 -> {
+                float s = (float) (1.0 + 0.07 * amp * Math.pow(Math.abs(Math.sin(ph * 2.0)), 6));
+                g.pose().scale(s, s);
+            }
+            default -> g.pose().translate((float) (Math.sin(now * 0.09 * sp) * 1.5 * amp), (float) (Math.cos(now * 0.11 * sp) * 1.5 * amp));
+        }
+        g.pose().translate(-px, -py);
+        return true;
+    }
+
+    static void blockEnd(GuiGraphicsExtractor g) { g.pose().popMatrix(); }
 
     // ---------------------------------------------------------------- main
     public static void render(GuiGraphicsExtractor g, DeltaTracker dt) {
@@ -286,6 +321,13 @@ public class LyricsHud {
             y = g.guiHeight() / 2f + f * (float) Math.tan(Math.toRadians(dpitch));
             sc0 = c.scale * 10f / Math.max(2f, c.skyDistance);
         }
+        boolean blk = blockStart(g, c, cx, y, now);
+        drawBody(g, mc, c, t, ls, ws, active, cur, cx, y, sc0, now);
+        if (blk) blockEnd(g);
+    }
+
+    static void drawBody(GuiGraphicsExtractor g, Minecraft mc, Config c, Media.Track t, List<Lyrics.Line> ls,
+                         String[] ws, int active, int cur, float cx, float y, float sc0, long now) {
         if (c.motion == 1 && c.style == 0) {
             double sp = Math.max(0.1, c.motionSpeed);
             cx += (float) (Math.cos(now / (900.0 / sp)) * 5.0 * c.motionAmount);
@@ -318,7 +360,11 @@ public class LyricsHud {
             boolean current = d == 0;
             float sc = sc0 * (current ? c.currentScale : c.otherScale);
             int alpha = current ? 255 : Math.max(70, 160 - Math.abs(d) * 30);
-            draw(g, styled(s, c), cx, y + (d + half) * (mc.font.lineHeight + c.lineSpacing) * sc0, sc, rgb(c, d), alpha);
+            double ph = now / (700.0 / Math.max(0.1, c.motionSpeed));
+            float lyo = 0f;
+            if (c.motion == 2) lyo = (float) (Math.sin(ph * 1.6 - d * 0.8) * 3.0 * c.motionAmount);
+            else if (c.motion == 3) lyo = (float) (-Math.abs(Math.sin(ph * 1.5 - d * 0.6)) * 4.0 * c.motionAmount);
+            draw(g, styled(s, c), cx, y + lyo + (d + half) * (mc.font.lineHeight + c.lineSpacing) * sc0, sc, rgb(c, d), alpha);
         }
     }
 }

@@ -71,7 +71,7 @@ public class SettingsScreen extends Screen {
 
         String[] modes = {"Static", "Rainbow", "Pulse"};
         String[] fonts = {"Default", "Uniform", "Enchanting", "Illager"};
-        String[] motions = {"Still", "Floating"};
+        String[] motions = {"Still", "Floating", "Ripple", "Bounce", "Sway", "Orbit", "Beat", "Shake"};
         String[] places = {"Screen", "Sky (fixed)", "Sky (follows you)"};
         String[] titleColors = {"Same as lyrics", "White"};
         String[] aligns = {"Center", "Left", "Right"};
@@ -124,7 +124,7 @@ public class SettingsScreen extends Screen {
             addRenderableWidget(cycle(lx, y0 + 4 * s, () -> c.highlight = (c.highlight + 1) % Config.HIGHLIGHTS.length, () -> "Highlight: " + Config.HIGHLIGHT_NAMES[Math.floorMod(c.highlight, Config.HIGHLIGHTS.length)]));
             addRenderableWidget(cycle(rx, y0 + 4 * s, () -> c.dimUpcoming = !c.dimUpcoming, () -> "Dim upcoming: " + (c.dimUpcoming ? "ON" : "OFF")));
         } else {
-            addRenderableWidget(cycle(lx, y0, () -> c.motion = (c.motion + 1) % 2, () -> "Motion: " + motions[c.motion]));
+            addRenderableWidget(cycle(lx, y0, () -> c.motion = (c.motion + 1) % motions.length, () -> "Motion: " + motions[c.motion]));
             slider(rx, y0, "Motion amount", "%.1fx", 0, 3, c.motionAmount, v -> c.motionAmount = (float) v);
             slider(lx, y0 + s, "Motion speed", "%.1fx", 0.2, 4, c.motionSpeed, v -> c.motionSpeed = (float) v);
             slider(rx, y0 + s, "Follow speed", "%.0f%%", 1, 20, c.followSpeed * 100, v -> c.followSpeed = (float) (v / 100));
