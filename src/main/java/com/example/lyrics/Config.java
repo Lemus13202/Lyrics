@@ -55,6 +55,9 @@ public class Config {
     public int motion = 1;              // 0 still, 1 floating
     public float motionAmount = 1f;     // multiplier
     public float motionSpeed = 1f;      // multiplier
+    public float bpm = 120f;            // beat-synced motions (Bounce, Beat) follow this tempo
+    public int beatOffsetMs = 0;        // set by Tap tempo so the beat lines up with the song
+    public int beatNudgeMs = 0;         // manual fine-tune
     public float followSpeed = 0.03f;   // how fast "follows you" mode drifts
     public boolean followPitch = true;  // sky modes: lyrics follow you when you look up/down
 

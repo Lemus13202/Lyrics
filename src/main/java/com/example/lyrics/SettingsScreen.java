@@ -50,6 +50,27 @@ public class SettingsScreen extends Screen {
         addRenderableWidget(new Slider(x, y, 150, label, fmt, min, max, cur, set));
     }
 
+    private static final java.util.ArrayList<Long> TAPS = new java.util.ArrayList<>();
+
+    /** Tap along to the song: sets the BPM and lines the beat up with the song position. */
+    private void tap(Config c) {
+        long now = System.nanoTime();
+        if (!TAPS.isEmpty() && now - TAPS.get(TAPS.size() - 1) > 2_500_000_000L) TAPS.clear();
+        TAPS.add(now);
+        while (TAPS.size() > 8) TAPS.remove(0);
+        if (TAPS.size() >= 3) {
+            double avgMs = (TAPS.get(TAPS.size() - 1) - TAPS.get(0)) / 1_000_000.0 / (TAPS.size() - 1);
+            c.bpm = (float) Math.max(40.0, Math.min(240.0, 60000.0 / avgMs));
+            Media.Track tr = Media.track();
+            if (tr != null) {
+                double period = 60000.0 / c.bpm;
+                long pos = tr.position(c.syncOffsetMs);
+                c.beatOffsetMs = (int) (((pos % period) + period) % period);
+            }
+            open(3);
+        }
+    }
+
     private void open(int p) {
         Config.save();
         if (minecraft != null) minecraft.setScreenAndShow(new SettingsScreen(parent, p));
@@ -130,6 +151,9 @@ public class SettingsScreen extends Screen {
             slider(rx, y0 + s, "Follow speed", "%.0f%%", 1, 20, c.followSpeed * 100, v -> c.followSpeed = (float) (v / 100));
             addRenderableWidget(cycle(lx, y0 + 2 * s, () -> c.followPitch = !c.followPitch, () -> "Follow up/down: " + (c.followPitch ? "ON" : "OFF")));
             slider(rx, y0 + 2 * s, "Sync offset", "%.0f ms", -3000, 3000, c.syncOffsetMs, v -> c.syncOffsetMs = (int) Math.round(v));
+            slider(lx, y0 + 3 * s, "Beat BPM", "%.0f", 60, 200, c.bpm, v -> c.bpm = (float) v);
+            addRenderableWidget(Button.builder(Component.literal("Tap tempo (" + Math.round(c.bpm) + ")"), b -> tap(c)).bounds(rx, y0 + 3 * s, 150, 20).build());
+            slider(lx, y0 + 4 * s, "Beat nudge", "%.0f ms", -250, 250, c.beatNudgeMs, v -> c.beatNudgeMs = (int) Math.round(v));
         }
 
         addRenderableWidget(Button.builder(Component.literal("Reset all"), b -> { Config.reset(); open(page); }).bounds(lx, y0 + 6 * s, 150, 20).build());

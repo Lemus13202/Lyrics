@@ -77,6 +77,7 @@ public class LyricsHud {
     private static float anchorYaw = Float.NaN;
     private static float anchorPitch = Float.NaN;
     private static float pillShift = 0f;
+    private static double curBeats = 0.0;   // beats since the start of the song, from the song position and BPM
     private static int lastPillCur = -9;
 
     /** Puts the sky lyrics back in front of where you are currently looking. */
@@ -88,6 +89,8 @@ public class LyricsHud {
         if (a < -180f) a += 360f;
         return a;
     }
+
+    static double frac(double v) { return v - Math.floor(v); }
 
     static String[] words(String s, Config c) {
         String x = c.uppercase ? s.toUpperCase(Locale.ROOT) : s;
@@ -227,8 +230,9 @@ public class LyricsHud {
                         yo = (float) (Math.sin(ph * 1.6 - xc * 0.05) * 6.0 * amp);
                         ang = (float) (Math.cos(ph * 1.6 - xc * 0.05) * 0.12 * amp);
                     }
-                    case 3 -> {   // bounce: words hop one after another
-                        yo = (float) (-Math.abs(Math.sin(ph * 1.5 - k * 0.6)) * 7.0 * amp);
+                    case 3 -> {   // bounce: words hop and land on every beat
+                        double p = frac(curBeats * sp - k * 0.07);
+                        yo = (float) (-Math.abs(Math.sin(Math.PI * p)) * 8.0 * amp);
                     }
                     default -> ang = (float) (Math.sin(k * 1.3) * 0.07);   // block motions: just a slight scatter
                 }
@@ -258,7 +262,7 @@ public class LyricsHud {
             case 4 -> g.pose().rotate((float) (Math.sin(ph) * 0.08 * amp));
             case 5 -> g.pose().translate((float) (Math.cos(ph) * 8.0 * amp), (float) (Math.sin(ph) * 5.0 * amp));
             case 6 -> {
-                float s = (float) (1.0 + 0.07 * amp * Math.pow(Math.abs(Math.sin(ph * 2.0)), 6));
+                float s = (float) (1.0 + 0.08 * amp * Math.pow(1.0 - frac(curBeats * sp), 3));
                 g.pose().scale(s, s);
             }
             default -> g.pose().translate((float) (Math.sin(now * 0.09 * sp) * 1.5 * amp), (float) (Math.cos(now * 0.11 * sp) * 1.5 * amp));
@@ -280,6 +284,7 @@ public class LyricsHud {
         long now = System.currentTimeMillis();
         List<Lyrics.Line> ls = Lyrics.lines();
         long pos = t.position(c.syncOffsetMs);
+        curBeats = (pos - c.beatOffsetMs - c.beatNudgeMs) * Math.max(30.0, c.bpm) / 60000.0;
         int cur = -1;
         for (int i = 0; i < ls.size(); i++) { if (ls.get(i).timeMs() <= pos) cur = i; else break; }
 
@@ -363,7 +368,7 @@ public class LyricsHud {
             double ph = now / (700.0 / Math.max(0.1, c.motionSpeed));
             float lyo = 0f;
             if (c.motion == 2) lyo = (float) (Math.sin(ph * 1.6 - d * 0.8) * 3.0 * c.motionAmount);
-            else if (c.motion == 3) lyo = (float) (-Math.abs(Math.sin(ph * 1.5 - d * 0.6)) * 4.0 * c.motionAmount);
+            else if (c.motion == 3) lyo = (float) (-Math.abs(Math.sin(Math.PI * frac(curBeats * Math.max(0.1, c.motionSpeed) - d * 0.07))) * 4.0 * c.motionAmount);
             draw(g, styled(s, c), cx, y + lyo + (d + half) * (mc.font.lineHeight + c.lineSpacing) * sc0, sc, rgb(c, d), alpha);
         }
     }
