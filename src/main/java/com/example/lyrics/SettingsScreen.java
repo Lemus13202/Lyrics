@@ -11,7 +11,7 @@ public class SettingsScreen extends Screen {
     private final Screen parent;
     private final int page;
 
-    private static final String[] TABS = {"Layout", "Colors", "Text", "Motion"};
+    private static final String[] TABS = {"Layout", "Colors", "Text", "Motion", "Style"};
 
     public SettingsScreen(Screen parent) { this(parent, 0); }
 
@@ -66,7 +66,7 @@ public class SettingsScreen extends Screen {
         for (int i = 0; i < TABS.length; i++) {
             final int idx = i;
             addRenderableWidget(Button.builder(Component.literal((i == page ? "> " : "") + TABS[i]), b -> open(idx))
-                    .bounds(lx + i * 78, top, 76, 20).build());
+                    .bounds(lx + i * 62, top, 60, 20).build());
         }
 
         String[] modes = {"Static", "Rainbow", "Pulse"};
@@ -111,6 +111,18 @@ public class SettingsScreen extends Screen {
             slider(lx, y0 + s, "Current line size", "%.1fx", 0.5, 2.0, c.currentScale, v -> c.currentScale = (float) v);
             slider(rx, y0 + s, "Other lines size", "%.1fx", 0.3, 1.5, c.otherScale, v -> c.otherScale = (float) v);
             slider(lx, y0 + 2 * s, "Title size", "%.1fx", 0.3, 2.0, c.titleScale, v -> c.titleScale = (float) v);
+        } else if (page == 4) {
+            String[] styles = {"Classic lines", "Wave words"};
+            addRenderableWidget(cycle(lx, y0, () -> c.style = (c.style + 1) % 2, () -> "Lyrics: " + styles[c.style]));
+            addRenderableWidget(cycle(rx, y0, () -> c.showPill = !c.showPill, () -> "Top bar: " + (c.showPill ? "ON" : "OFF")));
+            slider(lx, y0 + s, "Bar from top", "%.0f", 0, 80, c.pillY, v -> c.pillY = (int) Math.round(v));
+            slider(rx, y0 + s, "Bar width", "%.0f", 160, 500, c.pillWidth, v -> c.pillWidth = (int) Math.round(v));
+            slider(lx, y0 + 2 * s, "Bar text size", "%.1fx", 0.7, 1.6, c.pillScale, v -> c.pillScale = (float) v);
+            slider(rx, y0 + 2 * s, "Wave width", "%.0f", 80, 400, c.waveWidth, v -> c.waveWidth = (int) Math.round(v));
+            addRenderableWidget(cycle(lx, y0 + 3 * s, () -> c.uppercase = !c.uppercase, () -> "Uppercase: " + (c.uppercase ? "ON" : "OFF")));
+            addRenderableWidget(cycle(rx, y0 + 3 * s, () -> c.bold = !c.bold, () -> "Bold: " + (c.bold ? "ON" : "OFF")));
+            addRenderableWidget(cycle(lx, y0 + 4 * s, () -> c.highlight = (c.highlight + 1) % Config.HIGHLIGHTS.length, () -> "Highlight: " + Config.HIGHLIGHT_NAMES[Math.floorMod(c.highlight, Config.HIGHLIGHTS.length)]));
+            addRenderableWidget(cycle(rx, y0 + 4 * s, () -> c.dimUpcoming = !c.dimUpcoming, () -> "Dim upcoming: " + (c.dimUpcoming ? "ON" : "OFF")));
         } else {
             addRenderableWidget(cycle(lx, y0, () -> c.motion = (c.motion + 1) % 2, () -> "Motion: " + motions[c.motion]));
             slider(rx, y0, "Motion amount", "%.1fx", 0, 3, c.motionAmount, v -> c.motionAmount = (float) v);

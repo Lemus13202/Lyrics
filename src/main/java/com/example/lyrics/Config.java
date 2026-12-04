@@ -22,6 +22,18 @@ public class Config {
     public int lines = 3;               // odd number of lyric lines shown (1, 3, 5, 7, 9)
     public int lineSpacing = 4;
 
+    // --- lyric style / top bar ---
+    public int style = 1;               // 0 classic lines, 1 wave (words scattered and tilted)
+    public boolean showPill = true;     // the bar at the top of the screen
+    public int pillY = 8;               // distance from the top of the screen
+    public int pillWidth = 300;
+    public float pillScale = 1.0f;
+    public int highlight = 0;           // index into HIGHLIGHTS: color of the word being sung
+    public boolean uppercase = true;
+    public boolean bold = true;
+    public boolean dimUpcoming = true;  // words not sung yet are dimmer
+    public int waveWidth = 200;         // how wide a row of wave words can get
+
     // --- text ---
     public int font = 0;                // 0 default, 1 uniform, 2 alt, 3 illager
     public float scale = 1.2f;          // overall text size
@@ -51,6 +63,11 @@ public class Config {
 
     public static final String[] PRESET_NAMES = {"White", "Green", "Cyan", "Pink", "Gold", "Red"};
     public static final int[] PRESETS = {0xFFFFFF, 0x55FF55, 0x55FFFF, 0xFF77CC, 0xFFD700, 0xFF5555};
+
+    public static final String[] HIGHLIGHT_NAMES = {"Purple", "Cyan", "Pink", "Gold", "Green", "White"};
+    public static final int[] HIGHLIGHTS = {0xB57BFF, 0x55FFFF, 0xFF77CC, 0xFFD700, 0x55FF55, 0xFFFFFF};
+
+    public static int hl(Config c) { return HIGHLIGHTS[Math.floorMod(c.highlight, HIGHLIGHTS.length)]; }
 
     public static int base(Config c) {
         if (c.colorPreset < 0 || c.colorPreset >= PRESETS.length) return c.customColor & 0xFFFFFF;

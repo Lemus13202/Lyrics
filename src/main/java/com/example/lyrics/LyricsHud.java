@@ -9,6 +9,7 @@ import net.minecraft.network.chat.Style;
 import net.minecraft.resources.Identifier;
 import java.awt.Color;
 import java.util.List;
+import java.util.Locale;
 
 public class LyricsHud {
 
@@ -21,6 +22,7 @@ public class LyricsHud {
             default -> null;
         };
         if (f != null) st = st.withFont(new FontDescription.Resource(f));
+        if (c.bold) st = st.withBold(true);
         return Component.literal(s).setStyle(st);
     }
 
@@ -55,8 +57,27 @@ public class LyricsHud {
         g.pose().popMatrix();
     }
 
+    /** Filled rectangle with rounded ends, drawn one pixel row at a time. */
+    static void roundRect(GuiGraphicsExtractor g, int x1, int y1, int x2, int y2, int color, int r) {
+        int h = y2 - y1;
+        r = Math.max(0, Math.min(r, Math.min(h / 2, (x2 - x1) / 2)));
+        for (int i = 0; i < h; i++) {
+            int inset = 0;
+            int j = -1;
+            if (i < r) j = i;
+            else if (i >= h - r) j = h - 1 - i;
+            if (j >= 0) {
+                double d = r - j - 0.5;
+                inset = r - (int) Math.round(Math.sqrt(Math.max(0.0, r * r - d * d)));
+            }
+            g.fill(x1 + inset, y1 + i, x2 - inset, y1 + i + 1, color);
+        }
+    }
+
     private static float anchorYaw = Float.NaN;
     private static float anchorPitch = Float.NaN;
+    private static float pillShift = 0f;
+    private static int lastPillCur = -9;
 
     /** Puts the sky lyrics back in front of where you are currently looking. */
     public static void recenter() { anchorYaw = Float.NaN; anchorPitch = Float.NaN; }
@@ -68,6 +89,152 @@ public class LyricsHud {
         return a;
     }
 
+    static String[] words(String s, Config c) {
+        String x = c.uppercase ? s.toUpperCase(Locale.ROOT) : s;
+        return x.trim().split("\\s+");
+    }
+
+    /** Which word is being sung, guessed by spreading the line's time over its words by length. */
+    static int activeWord(String[] w, double progress) {
+        double total = 0;
+        for (String x : w) total += x.length() + 1;
+        double acc = 0;
+        for (int i = 0; i < w.length; i++) {
+            acc += (x(w[i]) + 1.0) / total;
+            if (progress < acc) return i;
+        }
+        return w.length - 1;
+    }
+
+    private static int x(String s) { return s.length(); }
+
+    // ---------------------------------------------------------------- top bar
+    static void drawPill(GuiGraphicsExtractor g, Minecraft mc, Config c, String[] ws, int active, int curIdx, boolean playing, long now) {
+        int sw = g.guiWidth();
+        int pw = Math.min(sw - 16, c.pillWidth);
+        int ph = 24;
+        int x1 = (sw - pw) / 2, y1 = c.pillY, x2 = x1 + pw, y2 = y1 + ph;
+        int bgA = Math.max(1, Math.min(255, 0xD8 * c.opacity / 100));
+        roundRect(g, x1, y1, x2, y2, (bgA << 24) | 0x14101C, ph / 2);
+        roundRect(g, x1 + 3, y1 + 3, x1 + ph - 3, y2 - 3, 0xFF3A2F4F, (ph - 6) / 2);
+        Component note = Component.literal("\u266A");
+        g.text(mc.font, note, x1 + ph / 2 - mc.font.width(note) / 2, y1 + (ph - mc.font.lineHeight) / 2, 0xFFFFFFFF, false);
+
+        int tx1 = x1 + ph + 4, tx2 = x2 - 32;
+        float ps = Math.max(0.5f, c.pillScale);
+        float availW = (tx2 - tx1) / ps;
+        int n = ws.length;
+        Component[] comp = new Component[n];
+        int[] w = new int[n];
+        float[] xs = new float[n];
+        int space = mc.font.width(" ");
+        float acc = 0;
+        for (int i = 0; i < n; i++) {
+            comp[i] = styled(ws[i], c);
+            w[i] = mc.font.width(comp[i]);
+            xs[i] = acc;
+            acc += w[i] + space;
+        }
+        float total = acc - space;
+        float target = 0f;
+        if (active >= 0 && total > availW) {
+            target = xs[active] + w[active] - availW * 0.88f;
+            target = Math.max(0f, Math.min(total - availW, target));
+        }
+        if (curIdx != lastPillCur) { lastPillCur = curIdx; pillShift = 0f; }
+        pillShift += (target - pillShift) * 0.25f;
+
+        g.enableScissor(tx1, y1, tx2, y2);
+        g.pose().pushMatrix();
+        g.pose().translate(tx1, y1 + (ph - mc.font.lineHeight * ps) / 2f);
+        g.pose().scale(ps, ps);
+        for (int i = 0; i < n; i++) {
+            float xx = xs[i] - pillShift;
+            if (xx + w[i] < -4 || xx > availW + 4) continue;
+            boolean act = i == active;
+            if (act) roundRect(g, (int) xx - 3, -2, (int) xx + w[i] + 3, mc.font.lineHeight + 1, 0xFF000000 | Config.hl(c), 4);
+            int col = act ? 0xFFFFFFFF : (active >= 0 && i > active && c.dimUpcoming ? 0xB0FFFFFF : 0xFFFFFFFF);
+            g.text(mc.font, comp[i], (int) xx, 0, col, false);
+        }
+        g.pose().popMatrix();
+        g.disableScissor();
+
+        int bx = x2 - 26, base = y1 + ph / 2 + 6;
+        for (int k = 0; k < 4; k++) {
+            int hgt = playing ? 3 + (int) (Math.abs(Math.sin(now / 220.0 + k * 1.6)) * 9) : 3;
+            g.fill(bx + k * 5, base - hgt, bx + k * 5 + 3, base, 0xFF000000 | Config.hl(c));
+        }
+    }
+
+    // ---------------------------------------------------------------- wave words
+    static void drawWave(GuiGraphicsExtractor g, Minecraft mc, Config c, String[] ws, int active, int cur,
+                         float cx, float y, float sc0, long now) {
+        int n = ws.length;
+        Component[] comp = new Component[n];
+        int[] w = new int[n];
+        float[] m = new float[n];
+        float[] ww = new float[n];
+        for (int i = 0; i < n; i++) {
+            comp[i] = styled(ws[i], c);
+            w[i] = mc.font.width(comp[i]);
+            m[i] = 0.75f + (((cur * 31 + i * 17 + ws[i].length() * 7) & 0x7fffffff) % 7) * 0.12f;
+            if (i == active) m[i] *= 1.25f;
+            ww[i] = w[i] * m[i];
+        }
+        float space = mc.font.width(" ") * 0.9f;
+
+        int[] rowStart = new int[n + 1];
+        float[] rowW = new float[n + 1];
+        int rc = 0, i = 0;
+        while (i < n) {
+            int start = i;
+            float rw = 0;
+            while (i < n) {
+                float add = ww[i] + (i > start ? space : 0);
+                if (i > start && rw + add > c.waveWidth) break;
+                rw += add;
+                i++;
+            }
+            rowStart[rc] = start;
+            rowW[rc] = rw;
+            rc++;
+        }
+        rowStart[rc] = n;
+
+        float lineH = mc.font.lineHeight;
+        float rowH = lineH * 1.6f + c.lineSpacing;
+        double amp = c.motion == 1 ? c.motionAmount : 0.0;
+        double sp = Math.max(0.1, c.motionSpeed);
+
+        g.pose().pushMatrix();
+        g.pose().translate(cx, y);
+        g.pose().scale(sc0, sc0);
+        for (int r = 0; r < rc; r++) {
+            float x0 = c.align == 1 ? 0f : c.align == 2 ? -rowW[r] : -rowW[r] / 2f;
+            float acc = 0;
+            for (int k = rowStart[r]; k < rowStart[r + 1]; k++) {
+                float xc = x0 + acc + ww[k] / 2f;
+                acc += ww[k] + space;
+                double ph = now / (700.0 / sp);
+                float yo = (float) (Math.sin(ph + k * 0.9 + r) * 3.0 * amp);
+                float ang = (float) (Math.sin(ph * 0.8 + k * 1.3) * 0.10 * amp);
+                int color;
+                int alpha;
+                if (k == active) { color = Config.hl(c); alpha = 255; }
+                else { color = rgb(c, k * 0.3); alpha = (c.dimUpcoming && k > active) ? 110 : 255; }
+                int a = Math.max(1, Math.min(255, alpha * c.opacity / 100));
+                g.pose().pushMatrix();
+                g.pose().translate(xc, r * rowH + rowH / 2f + yo);
+                g.pose().rotate(ang);
+                g.pose().scale(m[k], m[k]);
+                g.text(mc.font, comp[k], -w[k] / 2, -(int) (lineH / 2f), (a << 24) | color, c.shadow);
+                g.pose().popMatrix();
+            }
+        }
+        g.pose().popMatrix();
+    }
+
+    // ---------------------------------------------------------------- main
     public static void render(GuiGraphicsExtractor g, DeltaTracker dt) {
         Minecraft mc = Minecraft.getInstance();
         Config c = Config.get();
@@ -76,6 +243,27 @@ public class LyricsHud {
         if (t == null) return;
 
         long now = System.currentTimeMillis();
+        List<Lyrics.Line> ls = Lyrics.lines();
+        long pos = t.position(c.syncOffsetMs);
+        int cur = -1;
+        for (int i = 0; i < ls.size(); i++) { if (ls.get(i).timeMs() <= pos) cur = i; else break; }
+
+        String[] ws = null;
+        int active = -1;
+        if (cur >= 0 && !ls.get(cur).text().isBlank()) {
+            ws = words(ls.get(cur).text(), c);
+            long start = ls.get(cur).timeMs();
+            long end = cur + 1 < ls.size() ? ls.get(cur + 1).timeMs() : start + 4000;
+            double dur = Math.max(600.0, Math.min(end - start, 6000L)) * 0.9;
+            double progress = Math.max(0.0, Math.min(1.0, (pos - start) / dur));
+            active = activeWord(ws, progress);
+        }
+
+        if (c.showPill) {
+            if (ws != null) drawPill(g, mc, c, ws, active, cur, t.playing(), now);
+            else drawPill(g, mc, c, words(t.title() + " - " + t.artist(), c), -1, -2, t.playing(), now);
+        }
+
         float cx = g.guiWidth() * c.posX;
         float y = g.guiHeight() * c.posY;
         float sc0 = c.scale;
@@ -98,7 +286,7 @@ public class LyricsHud {
             y = g.guiHeight() / 2f + f * (float) Math.tan(Math.toRadians(dpitch));
             sc0 = c.scale * 10f / Math.max(2f, c.skyDistance);
         }
-        if (c.motion == 1) {
+        if (c.motion == 1 && c.style == 0) {
             double sp = Math.max(0.1, c.motionSpeed);
             cx += (float) (Math.cos(now / (900.0 / sp)) * 5.0 * c.motionAmount);
             y += (float) (Math.sin(now / (700.0 / sp)) * 3.0 * c.motionAmount);
@@ -110,16 +298,16 @@ public class LyricsHud {
             y += (mc.font.lineHeight + c.lineSpacing) * sc0 * Math.max(0.5f, c.titleScale * 1.2f);
         }
 
-        List<Lyrics.Line> ls = Lyrics.lines();
         if (ls.isEmpty()) {
             String st = Lyrics.status();
             if (!st.isEmpty()) draw(g, styled(st, c), cx, y, sc0 * 0.8f, 0xAAAAAA, 200);
             return;
         }
 
-        long pos = t.position(c.syncOffsetMs);
-        int cur = -1;
-        for (int i = 0; i < ls.size(); i++) { if (ls.get(i).timeMs() <= pos) cur = i; else break; }
+        if (c.style == 1) {
+            if (ws != null) drawWave(g, mc, c, ws, active, cur, cx, y, sc0, now);
+            return;
+        }
 
         int half = c.lines / 2;
         for (int d = -half; d <= half; d++) {
