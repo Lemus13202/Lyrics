@@ -35,6 +35,10 @@ public class Lyrics {
                 .replaceAll("(?i)\\s*-\\s*topic$", "").trim();
     }
 
+    private static final Pattern STARRED = Pattern.compile("\\p{L}\\*+\\p{L}|\\p{L}\\*{2,}");
+
+    private static boolean censored(String lyrics) { return STARRED.matcher(lyrics).find(); }
+
     private static String enc(String s) { return URLEncoder.encode(s, StandardCharsets.UTF_8); }
 
     private static String get(String url) throws Exception {
@@ -55,11 +59,17 @@ public class Lyrics {
                 String body = get("https://lrclib.net/api/get?track_name=" + enc(t) + "&artist_name=" + enc(a)
                         + (durMs > 0 ? "&duration=" + (durMs / 1000) : ""));
                 if (body != null) synced = syncedOf(JsonParser.parseString(body));
-                if (synced == null) {
+                // Some community-submitted lyrics have words starred out (f**k). If so, look for another version.
+                if (synced == null || censored(synced)) {
                     body = get("https://lrclib.net/api/search?track_name=" + enc(t) + "&artist_name=" + enc(a));
                     if (body != null) {
                         JsonArray arr = JsonParser.parseString(body).getAsJsonArray();
-                        for (JsonElement e : arr) { synced = syncedOf(e); if (synced != null) break; }
+                        for (JsonElement e : arr) {
+                            String cand = syncedOf(e);
+                            if (cand == null) continue;
+                            if (!censored(cand)) { synced = cand; break; }
+                            if (synced == null) synced = cand;
+                        }
                     }
                 }
                 if (id != requestId) return;

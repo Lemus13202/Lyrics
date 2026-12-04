@@ -7,29 +7,63 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 public class Config {
+    // --- general ---
     public boolean enabled = true;
-    public float scale = 1.2f;
-    public float posY = 0.80f;          // 0..1 of screen height
-    public int lineSpacing = 4;
-    public int colorMode = 1;           // 0 static, 1 rainbow, 2 pulse
-    public int colorPreset = 0;
-    public int font = 0;                // 0 default, 1 uniform, 2 alt, 3 illager
-    public int motion = 1;              // 0 still, 1 floating
-    public int lines = 3;               // 1, 3, 5
     public boolean showTitle = true;
-    public int syncOffsetMs = 0;
     public int placement = 1;           // 0 screen, 1 sky fixed, 2 sky follows you
-    public float skyPitch = -30f;       // degrees; negative = above the horizon
+
+    // --- layout ---
+    public float posX = 0.50f;          // screen mode: 0..1 of screen width (0 = left edge)
+    public float posY = 0.80f;          // screen mode: 0..1 of screen height
+    public int align = 0;               // text alignment: 0 center, 1 left, 2 right
+    public float skyPitch = -30f;       // sky mode: degrees, negative = above the horizon
+    public float skyYaw = 0f;           // sky mode: degrees left/right of where it was placed
     public float skyDistance = 10f;     // bigger = farther = smaller text
+    public int lines = 3;               // odd number of lyric lines shown (1, 3, 5, 7, 9)
+    public int lineSpacing = 4;
+
+    // --- text ---
+    public int font = 0;                // 0 default, 1 uniform, 2 alt, 3 illager
+    public float scale = 1.2f;          // overall text size
+    public float currentScale = 1.0f;   // multiplier for the line being sung
+    public float otherScale = 0.8f;     // multiplier for the other lines
+    public float titleScale = 0.75f;    // multiplier for the song title
+    public boolean shadow = true;
+    public int opacity = 100;           // percent
+
+    // --- color ---
+    public int colorMode = 1;           // 0 static, 1 rainbow, 2 pulse
+    public int colorPreset = 0;         // index into PRESETS; PRESETS.length means "Custom"
+    public int customColor = 0xFF8800;  // used when colorPreset is "Custom"
+    public int titleColorMode = 0;      // 0 same as lyrics, 1 white
+    public float rainbowSpeed = 4f;     // seconds for one full rainbow cycle
+    public float pulseSpeed = 1f;       // multiplier
+
+    // --- motion ---
+    public int motion = 1;              // 0 still, 1 floating
+    public float motionAmount = 1f;     // multiplier
+    public float motionSpeed = 1f;      // multiplier
+    public float followSpeed = 0.03f;   // how fast "follows you" mode drifts
+    public boolean followPitch = true;  // sky modes: lyrics follow you when you look up/down
+
+    // --- sync ---
+    public int syncOffsetMs = 0;
 
     public static final String[] PRESET_NAMES = {"White", "Green", "Cyan", "Pink", "Gold", "Red"};
     public static final int[] PRESETS = {0xFFFFFF, 0x55FF55, 0x55FFFF, 0xFF77CC, 0xFFD700, 0xFF5555};
+
+    public static int base(Config c) {
+        if (c.colorPreset < 0 || c.colorPreset >= PRESETS.length) return c.customColor & 0xFFFFFF;
+        return PRESETS[c.colorPreset];
+    }
 
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static Config INSTANCE = new Config();
     private static Path path() { return FabricLoader.getInstance().getConfigDir().resolve("lyricsoverlay.json"); }
 
     public static Config get() { return INSTANCE; }
+
+    public static void reset() { INSTANCE = new Config(); save(); }
 
     public static void load() {
         try {
