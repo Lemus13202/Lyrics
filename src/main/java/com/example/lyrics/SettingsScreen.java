@@ -11,7 +11,7 @@ public class SettingsScreen extends Screen {
     private final Screen parent;
     private final int page;
 
-    private static final String[] TABS = {"Layout", "Colors", "Text", "Motion", "Style"};
+    private static final String[] TABS = {"Layout", "Colors", "Text", "Motion", "Style", "Accent"};
 
     public SettingsScreen(Screen parent) { this(parent, 0); }
 
@@ -88,10 +88,10 @@ public class SettingsScreen extends Screen {
         for (int i = 0; i < TABS.length; i++) {
             final int idx = i;
             addRenderableWidget(Button.builder(Component.literal((i == page ? "> " : "") + TABS[i]), b -> open(idx))
-                    .bounds(lx + i * 62, top, 60, 20).build());
+                    .bounds(lx + i * 52, top, 50, 20).build());
         }
 
-        String[] modes = {"Static", "Rainbow", "Pulse"};
+        String[] modes = {"Static", "Rainbow", "Pulse", "Gradient"};
         String[] fonts = {"Default", "Uniform", "Enchanting", "Illager"};
         String[] motions = {"Still", "Floating", "Ripple", "Bounce", "Sway", "Orbit", "Beat", "Shake"};
         String[] places = {"Screen", "Sky (fixed)", "Sky (follows you)"};
@@ -112,7 +112,7 @@ public class SettingsScreen extends Screen {
             slider(lx, y0 + 5 * s, "Lines each side", "%.0f", 0, 4, c.lines / 2, v -> c.lines = 2 * (int) Math.round(v) + 1);
             slider(rx, y0 + 5 * s, "Line spacing", "%.0f", 0, 20, c.lineSpacing, v -> c.lineSpacing = (int) Math.round(v));
         } else if (page == 1) {
-            addRenderableWidget(cycle(lx, y0, () -> c.colorMode = (c.colorMode + 1) % 3, () -> "Color mode: " + modes[c.colorMode]));
+            addRenderableWidget(cycle(lx, y0, () -> c.colorMode = (c.colorMode + 1) % modes.length, () -> "Color mode: " + modes[c.colorMode]));
             addRenderableWidget(Button.builder(Component.literal("Color: " + (c.colorPreset < Config.PRESETS.length ? Config.PRESET_NAMES[c.colorPreset] : "Custom")), b -> {
                 int next = (c.colorPreset + 1) % (Config.PRESETS.length + 1);
                 if (next == Config.PRESETS.length) c.customColor = Config.base(c);
@@ -133,6 +133,19 @@ public class SettingsScreen extends Screen {
             slider(lx, y0 + s, "Current line size", "%.1fx", 0.5, 2.0, c.currentScale, v -> c.currentScale = (float) v);
             slider(rx, y0 + s, "Other lines size", "%.1fx", 0.3, 1.5, c.otherScale, v -> c.otherScale = (float) v);
             slider(lx, y0 + 2 * s, "Title size", "%.1fx", 0.3, 2.0, c.titleScale, v -> c.titleScale = (float) v);
+        } else if (page == 5) {
+            String hlName = (c.highlight >= 0 && c.highlight < Config.HIGHLIGHTS.length) ? Config.HIGHLIGHT_NAMES[c.highlight] : "Custom";
+            addRenderableWidget(Button.builder(Component.literal("Highlight: " + hlName), b -> {
+                int next = (c.highlight + 1) % (Config.HIGHLIGHTS.length + 1);
+                if (next == Config.HIGHLIGHTS.length) c.highlightCustom = Config.hl(c);
+                c.highlight = next;
+                open(5);
+            }).bounds(lx, y0, 150, 20).build());
+            addRenderableWidget(cycle(rx, y0, () -> c.color2 = (c.color2 + 1) % Config.PRESETS.length, () -> "Gradient 2: " + Config.PRESET_NAMES[Math.floorMod(c.color2, Config.PRESETS.length)]));
+            slider(lx, y0 + s, "Highlight red", "%.0f", 0, 255, (Config.hl(c) >> 16) & 255, v -> { c.highlightCustom = (Config.hl(c) & 0x00FFFF) | ((int) Math.round(v) << 16); c.highlight = Config.HIGHLIGHTS.length; });
+            slider(rx, y0 + s, "Highlight green", "%.0f", 0, 255, (Config.hl(c) >> 8) & 255, v -> { c.highlightCustom = (Config.hl(c) & 0xFF00FF) | ((int) Math.round(v) << 8); c.highlight = Config.HIGHLIGHTS.length; });
+            slider(lx, y0 + 2 * s, "Highlight blue", "%.0f", 0, 255, Config.hl(c) & 255, v -> { c.highlightCustom = (Config.hl(c) & 0xFFFF00) | (int) Math.round(v); c.highlight = Config.HIGHLIGHTS.length; });
+            addRenderableWidget(cycle(rx, y0 + 2 * s, () -> c.barColor = (c.barColor + 1) % Config.BAR_COLORS.length, () -> "Top bar: " + Config.BAR_NAMES[Math.floorMod(c.barColor, Config.BAR_COLORS.length)]));
         } else if (page == 4) {
             String[] styles = {"Classic lines", "Wave words"};
             addRenderableWidget(cycle(lx, y0, () -> c.style = (c.style + 1) % 2, () -> "Lyrics: " + styles[c.style]));
@@ -143,7 +156,7 @@ public class SettingsScreen extends Screen {
             slider(rx, y0 + 2 * s, "Wave width", "%.0f", 80, 400, c.waveWidth, v -> c.waveWidth = (int) Math.round(v));
             addRenderableWidget(cycle(lx, y0 + 3 * s, () -> c.uppercase = !c.uppercase, () -> "Uppercase: " + (c.uppercase ? "ON" : "OFF")));
             addRenderableWidget(cycle(rx, y0 + 3 * s, () -> c.bold = !c.bold, () -> "Bold: " + (c.bold ? "ON" : "OFF")));
-            addRenderableWidget(cycle(lx, y0 + 4 * s, () -> c.highlight = (c.highlight + 1) % Config.HIGHLIGHTS.length, () -> "Highlight: " + Config.HIGHLIGHT_NAMES[Math.floorMod(c.highlight, Config.HIGHLIGHTS.length)]));
+            addRenderableWidget(cycle(lx, y0 + 4 * s, () -> { int n = (c.highlight + 1) % (Config.HIGHLIGHTS.length + 1); if (n == Config.HIGHLIGHTS.length) c.highlightCustom = Config.hl(c); c.highlight = n; }, () -> "Highlight: " + (c.highlight >= 0 && c.highlight < Config.HIGHLIGHTS.length ? Config.HIGHLIGHT_NAMES[c.highlight] : "Custom")));
             addRenderableWidget(cycle(rx, y0 + 4 * s, () -> c.dimUpcoming = !c.dimUpcoming, () -> "Dim upcoming: " + (c.dimUpcoming ? "ON" : "OFF")));
         } else {
             addRenderableWidget(cycle(lx, y0, () -> c.motion = (c.motion + 1) % motions.length, () -> "Motion: " + motions[c.motion]));

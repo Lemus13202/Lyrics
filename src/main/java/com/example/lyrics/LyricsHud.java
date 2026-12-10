@@ -40,6 +40,14 @@ public class LyricsHud {
                 int r = (int) (((base >> 16) & 255) * k), g = (int) (((base >> 8) & 255) * k), b = (int) ((base & 255) * k);
                 yield (r << 16) | (g << 8) | b;
             }
+            case 3 -> {
+                int b2 = Config.PRESETS[Math.floorMod(c.color2, Config.PRESETS.length)];
+                double k = 0.5 + 0.5 * Math.sin(now * 2.0 * Math.PI / (Math.max(0.5, c.rainbowSpeed) * 1000.0) + lineShift * 0.5);
+                int r = (int) (((base >> 16) & 255) * (1 - k) + ((b2 >> 16) & 255) * k);
+                int g = (int) (((base >> 8) & 255) * (1 - k) + ((b2 >> 8) & 255) * k);
+                int b = (int) ((base & 255) * (1 - k) + (b2 & 255) * k);
+                yield (r << 16) | (g << 8) | b;
+            }
             default -> base;
         };
     }
@@ -118,7 +126,7 @@ public class LyricsHud {
         int ph = 24;
         int x1 = (sw - pw) / 2, y1 = c.pillY, x2 = x1 + pw, y2 = y1 + ph;
         int bgA = Math.max(1, Math.min(255, 0xD8 * c.opacity / 100));
-        roundRect(g, x1, y1, x2, y2, (bgA << 24) | 0x14101C, ph / 2);
+        roundRect(g, x1, y1, x2, y2, (bgA << 24) | Config.barRgb(c), ph / 2);
         roundRect(g, x1 + 3, y1 + 3, x1 + ph - 3, y2 - 3, 0xFF3A2F4F, (ph - 6) / 2);
         Component note = Component.literal("\u266A");
         g.text(mc.font, note, x1 + ph / 2 - mc.font.width(note) / 2, y1 + (ph - mc.font.lineHeight) / 2, 0xFFFFFFFF, false);
