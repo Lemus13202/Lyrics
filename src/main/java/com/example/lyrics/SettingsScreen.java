@@ -150,7 +150,7 @@ public class SettingsScreen extends Screen {
         }
 
         @Override
-        public void extractWidgetRenderState(GuiGraphicsExtractor g, int mx, int my, float delta) {
+        public void extractContents(GuiGraphicsExtractor g, int mx, int my, float delta) {
             Minecraft mc = Minecraft.getInstance();
             int x = getX(), y = getY(), w = getWidth(), h = getHeight();
             int bg = accent ? ACCENT : (isHovered() ? 0xFF3A3A52 : 0xFF2A2A3C);
@@ -170,7 +170,7 @@ public class SettingsScreen extends Screen {
         }
 
         @Override
-        public void extractWidgetRenderState(GuiGraphicsExtractor g, int mx, int my, float delta) {
+        public void extractContents(GuiGraphicsExtractor g, int mx, int my, float delta) {
             int x = getX(), y = getY(), w = getWidth(), h = getHeight();
             boolean on = state.getAsBoolean();
             LyricsHud.roundRect(g, x, y, x + w, y + h, on ? ACCENT : 0xFF3A3A52, h / 2);
@@ -190,7 +190,7 @@ public class SettingsScreen extends Screen {
         }
 
         @Override
-        public void extractWidgetRenderState(GuiGraphicsExtractor g, int mx, int my, float delta) {
+        public void extractContents(GuiGraphicsExtractor g, int mx, int my, float delta) {
             Minecraft mc = Minecraft.getInstance();
             int x = getX(), y = getY(), w = getWidth(), h = getHeight();
             if (current) LyricsHud.roundRect(g, x, y, x + w, y + h, 0xFFF2F2F7, 8);
@@ -206,7 +206,7 @@ public class SettingsScreen extends Screen {
         }
 
         @Override
-        public void extractWidgetRenderState(GuiGraphicsExtractor g, int mx, int my, float delta) {
+        public void extractContents(GuiGraphicsExtractor g, int mx, int my, float delta) {
             Minecraft mc = Minecraft.getInstance();
             int x = getX(), y = getY(), w = getWidth(), h = getHeight();
             boolean world = Config.get().placement != 0;
