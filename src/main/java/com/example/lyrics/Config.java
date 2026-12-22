@@ -8,6 +8,7 @@ import java.nio.file.Path;
 
 public class Config {
     public int cfgVersion;              // 0 = saved by an older version
+    public java.util.LinkedHashMap<String, String> profiles = new java.util.LinkedHashMap<>();   // saved looks
 
     // --- general ---
     public boolean enabled = true;
@@ -101,6 +102,32 @@ public class Config {
     private static Path path() { return FabricLoader.getInstance().getConfigDir().resolve("lyricsoverlay.json"); }
 
     public static Config get() { return INSTANCE; }
+
+    /** Saves the current look as a profile ("Profile 1", "Profile 2", ...). */
+    public static void saveProfile() {
+        Config copy = GSON.fromJson(GSON.toJson(INSTANCE), Config.class);
+        copy.profiles = null;
+        String name = "Profile " + (INSTANCE.profiles.size() + 1);
+        while (INSTANCE.profiles.containsKey(name)) name += "+";
+        INSTANCE.profiles.put(name, GSON.toJson(copy));
+        save();
+    }
+
+    public static void loadProfile(String name) {
+        String js = INSTANCE.profiles.get(name);
+        if (js == null) return;
+        Config p = GSON.fromJson(js, Config.class);
+        if (p == null) return;
+        p.profiles = INSTANCE.profiles;
+        p.cfgVersion = 2;
+        INSTANCE = p;
+        save();
+    }
+
+    public static void deleteProfile(String name) {
+        INSTANCE.profiles.remove(name);
+        save();
+    }
 
     public static void reset() { INSTANCE = new Config(); INSTANCE.cfgVersion = 2; save(); }
 
