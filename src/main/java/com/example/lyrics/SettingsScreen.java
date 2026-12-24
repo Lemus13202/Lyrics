@@ -343,6 +343,9 @@ public class SettingsScreen extends Screen {
                 toggle("Overlay", "Show the lyrics at all", () -> c.enabled, () -> c.enabled = !c.enabled);
                 toggle("Song title", "Title and artist above the lyrics", () -> c.showTitle, () -> c.showTitle = !c.showTitle);
                 toggle("Top bar", "The bar at the top with the highlighted word", () -> c.showPill, () -> c.showPill = !c.showPill);
+                toggle("Hide when paused", "Lyrics go away while the song is paused", () -> c.hidePaused, () -> c.hidePaused = !c.hidePaused);
+                toggle("Instrumental dots", "Pulsing dots between lines", () -> c.dots, () -> c.dots = !c.dots);
+                toggle("Line fade-in", "Each new line fades in", () -> c.fadeIn, () -> c.fadeIn = !c.fadeIn);
                 choice("Lyrics style", "Wave words or plain lines", () -> styles[c.style], () -> c.style = (c.style + 1) % 2);
                 slider("Lines each side", "Classic style only", "%.0f", 0, 4, c.lines / 2, v -> c.lines = 2 * (int) Math.round(v) + 1);
                 slider("Wave width", "How wide a row of words gets", "%.0f", 80, 400, c.waveWidth, v -> c.waveWidth = (int) Math.round(v));
@@ -392,7 +395,7 @@ public class SettingsScreen extends Screen {
                 choice("Top bar color", "Background of the top bar", () -> Config.BAR_NAMES[Math.floorMod(c.barColor, Config.BAR_COLORS.length)], () -> c.barColor = (c.barColor + 1) % Config.BAR_COLORS.length);
             }
             case 5 -> {
-                choice("Placement", "Screen or in the world", () -> places[c.placement], () -> c.placement = (c.placement + 1) % 3);
+                choice("Placement", "Screen or in the world (\\ key switches)", () -> places[c.placement], () -> c.placement = (c.placement + 1) % 3);
                 slider("Distance", "Farther looks smaller", "%.0f", 3, 40, c.skyDistance, v -> c.skyDistance = (float) v);
                 slider("Sky height", "Degrees above the horizon", "%.0f", 0, 80, -c.skyPitch, v -> c.skyPitch = (float) -v);
                 slider("Sky left/right", "Shift sideways", "%.0f", -90, 90, c.skyYaw, v -> c.skyYaw = (float) v);
@@ -425,6 +428,10 @@ public class SettingsScreen extends Screen {
             }
             default -> {
                 slider("Lyrics timing", "Move lyrics earlier or later", "%.0f ms", -3000, 3000, c.syncOffsetMs, v -> c.syncOffsetMs = (int) Math.round(v));
+                Media.Track cur = Media.track();
+                int fix = Config.songOffset(cur);
+                action("This song's timing", (fix == 0 ? "No fix yet" : (fix > 0 ? fix + " ms earlier" : (-fix) + " ms later")) + "  ([ earlier, ] later)", "Reset", false, () -> { Config.clearSongFix(Media.track()); open(8); });
+                action("Song timing fixes", "Fixes made with [ and ] for single songs", "Clear (" + c.songOffsets.size() + ")", false, () -> { Config.clearAllSongFixes(); open(8); });
                 action("Find lyrics again", "Searches the current song once more", "Retry", false, () -> {
                     Media.Track tr = Media.track();
                     if (tr != null) Lyrics.load(tr.title(), tr.artist(), tr.durMs());
@@ -432,7 +439,7 @@ public class SettingsScreen extends Screen {
                 action("Save current settings", "Keeps this exact look as a profile", "Save", true, () -> { Config.saveProfile(); open(8); });
                 int shown = 0;
                 for (String name : new ArrayList<>(c.profiles.keySet())) {
-                    if (shown++ >= 3) break;
+                    if (shown++ >= 2) break;
                     actions2(name, "Load", () -> { Config.loadProfile(name); open(8); }, "Delete", () -> { Config.deleteProfile(name); open(8); });
                 }
                 action("Reset everything", "Everything back to the start", "Reset", false, () -> { Config.reset(); open(8); });

@@ -9,10 +9,14 @@ import java.nio.file.Path;
 public class Config {
     public int cfgVersion;              // 0 = saved by an older version
     public java.util.LinkedHashMap<String, String> profiles = new java.util.LinkedHashMap<>();   // saved looks
+    public java.util.LinkedHashMap<String, Integer> songOffsets = new java.util.LinkedHashMap<>();   // timing fix per song
 
     // --- general ---
     public boolean enabled = true;
     public boolean showTitle = true;
+    public boolean hidePaused = true;   // hide the lyrics a moment after the song is paused
+    public boolean dots = true;         // show pulsing dots during instrumental parts
+    public boolean fadeIn = true;       // each new line fades in
     public int placement = 1;           // 0 screen, 1 sky fixed, 2 sky follows you
 
     // --- layout ---
@@ -107,6 +111,7 @@ public class Config {
     public static void saveProfile() {
         Config copy = GSON.fromJson(GSON.toJson(INSTANCE), Config.class);
         copy.profiles = null;
+        copy.songOffsets = null;
         String name = "Profile " + (INSTANCE.profiles.size() + 1);
         while (INSTANCE.profiles.containsKey(name)) name += "+";
         INSTANCE.profiles.put(name, GSON.toJson(copy));
@@ -119,8 +124,36 @@ public class Config {
         Config p = GSON.fromJson(js, Config.class);
         if (p == null) return;
         p.profiles = INSTANCE.profiles;
+        p.songOffsets = INSTANCE.songOffsets;
         p.cfgVersion = 2;
         INSTANCE = p;
+        save();
+    }
+
+    public static String songKey(Media.Track t) { return t.title() + "|" + t.artist(); }
+
+    /** Timing fix for this song in ms (positive = lyrics earlier), set with the [ and ] keys. */
+    public static int songOffset(Media.Track t) {
+        if (t == null) return 0;
+        Integer v = INSTANCE.songOffsets.get(songKey(t));
+        return v == null ? 0 : v;
+    }
+
+    public static int nudgeSong(Media.Track t, int delta) {
+        int v = Math.max(-5000, Math.min(5000, songOffset(t) + delta));
+        if (v == 0) INSTANCE.songOffsets.remove(songKey(t));
+        else INSTANCE.songOffsets.put(songKey(t), v);
+        save();
+        return v;
+    }
+
+    public static void clearSongFix(Media.Track t) {
+        if (t != null) INSTANCE.songOffsets.remove(songKey(t));
+        save();
+    }
+
+    public static void clearAllSongFixes() {
+        INSTANCE.songOffsets.clear();
         save();
     }
 

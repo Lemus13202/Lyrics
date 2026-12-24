@@ -85,8 +85,25 @@ public class LyricsHud {
     private static float anchorYaw = Float.NaN;
     private static float anchorPitch = Float.NaN;
     private static float pillShift = 0f;
+    private static String toast = "";
+    private static long toastUntil = 0L;
+    private static long pausedSince = 0L;
+    private static int lastLine = -9;
+    private static long lineStart = 0L;
+    private static float lineFade = 1f;
     private static double curBeats = 0.0;   // beats since the start of the song, from the song position and BPM
     private static int lastPillCur = -9;
+
+    /** Shows a short message under the top bar. */
+    public static void toast(String s) { toast = s; toastUntil = System.currentTimeMillis() + 1800L; }
+
+    static void drawDots(GuiGraphicsExtractor g, Minecraft mc, Config c, float cx, float y, float sc0, long now) {
+        Component dot = styled("\u2022", c);
+        for (int i = 0; i < 3; i++) {
+            double p = 0.5 + 0.5 * Math.sin(now / 350.0 - i * 0.9);
+            draw(g, dot, cx + (i - 1) * 14f * sc0, y, sc0 * (1.1f + 0.5f * (float) p), Config.hl(c), (int) (90 + 165 * p));
+        }
+    }
 
     /** Puts the sky lyrics back in front of where you are currently looking. */
     public static void recenter() { anchorYaw = Float.NaN; anchorPitch = Float.NaN; }
@@ -248,7 +265,7 @@ public class LyricsHud {
                 int alpha;
                 if (k == active) { color = Config.hl(c); alpha = 255; }
                 else { color = rgb(c, k * 0.3); alpha = (c.dimUpcoming && k > active) ? 110 : 255; }
-                int a = Math.max(1, Math.min(255, alpha * c.opacity / 100));
+                int a = Math.max(1, Math.min(255, (int) (alpha * c.opacity / 100 * lineFade)));
                 g.pose().pushMatrix();
                 g.pose().translate(xc, r * rowH + rowH / 2f + yo);
                 g.pose().rotate(ang);
@@ -291,11 +308,17 @@ public class LyricsHud {
 
         long now = System.currentTimeMillis();
         List<Lyrics.Line> ls = Lyrics.lines();
-        long pos = t.position(c.syncOffsetMs);
+        long pos = t.position(c.syncOffsetMs + Config.songOffset(t));
         if (c.autoBpm && Bpm.found > 0f && !Bpm.aligned && !ls.isEmpty()) Bpm.align(ls, c);
         curBeats = (pos - c.beatOffsetMs - c.beatNudgeMs) * Math.max(30.0, c.bpm) / 60000.0;
         int cur = -1;
         for (int i = 0; i < ls.size(); i++) { if (ls.get(i).timeMs() <= pos) cur = i; else break; }
+
+        if (cur != lastLine) { lastLine = cur; lineStart = now; }
+        lineFade = c.fadeIn ? (float) Math.min(1.0, (now - lineStart) / 250.0) : 1f;
+        if (t.playing()) pausedSince = 0L;
+        else if (pausedSince == 0L) pausedSince = now;
+        boolean hideBody = c.hidePaused && pausedSince != 0L && now - pausedSince > 2500L;
 
         String[] ws = null;
         int active = -1;
@@ -312,6 +335,12 @@ public class LyricsHud {
             if (ws != null) drawPill(g, mc, c, ws, active, cur, t.playing(), now);
             else drawPill(g, mc, c, words(t.title() + " - " + t.artist(), c), -1, -2, t.playing(), now);
         }
+
+        if (now < toastUntil) {
+            Component tc = Component.literal(toast);
+            g.text(mc.font, tc, (g.guiWidth() - mc.font.width(tc)) / 2, c.pillY + (c.showPill ? 30 : 4), 0xFFFFFFFF, true);
+        }
+        if (hideBody) return;
 
         float cx = g.guiWidth() * c.posX;
         float y = g.guiHeight() * c.posY;
@@ -362,6 +391,7 @@ public class LyricsHud {
 
         if (c.style == 1) {
             if (ws != null) drawWave(g, mc, c, ws, active, cur, cx, y, sc0, now);
+            else if (c.dots && (cur < 0 || cur + 1 < ls.size())) drawDots(g, mc, c, cx, y + mc.font.lineHeight * sc0, sc0, now);
             return;
         }
 
@@ -380,5 +410,6 @@ public class LyricsHud {
             else if (c.motion == 3) lyo = (float) (-Math.abs(Math.sin(Math.PI * frac(curBeats * Math.max(0.1, c.motionSpeed) - d * 0.07))) * 4.0 * c.motionAmount);
             draw(g, styled(s, c), cx, y + lyo + (d + half) * (mc.font.lineHeight + c.lineSpacing) * sc0, sc, rgb(c, d), alpha);
         }
+        if (ws == null && c.dots && (cur < 0 || cur + 1 < ls.size())) drawDots(g, mc, c, cx, y + half * (mc.font.lineHeight + c.lineSpacing) * sc0, sc0, now);
     }
 }
