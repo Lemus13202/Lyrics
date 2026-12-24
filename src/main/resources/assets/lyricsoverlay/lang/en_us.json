@@ -1,5 +1,8 @@
 {
   "key.lyricsoverlay.open": "Open Lyrics Settings",
   "key.lyricsoverlay.toggle": "Toggle Lyrics On/Off",
+  "key.lyricsoverlay.earlier": "Show Lyrics Earlier (this song)",
+  "key.lyricsoverlay.later": "Show Lyrics Later (this song)",
+  "key.lyricsoverlay.world": "Switch Normal / World",
   "key.category.lyricsoverlay.main": "Lyrics Overlay"
 }
