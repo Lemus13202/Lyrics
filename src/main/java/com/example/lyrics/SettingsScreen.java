@@ -105,6 +105,32 @@ public class SettingsScreen extends Screen {
         return (s / 60) + ":" + (s % 60 < 10 ? "0" : "") + (s % 60);
     }
 
+    /** Draws the album cover as a grid of colored blocks, with rounded corners. */
+    private static void drawCover(GuiGraphicsExtractor g, int[] px, int ax, int ay, int size, int radius) {
+        int n = Media.ART_N;
+        for (int j = 0; j < n; j++) {
+            int y1 = ay + j * size / n, y2 = ay + (j + 1) * size / n;
+            if (y2 <= y1) continue;
+            double dy = (y1 + y2) / 2.0 - ay;
+            double edge = Math.min(dy, size - dy);
+            int inset = 0;
+            if (edge < radius) {
+                double d = radius - edge;
+                inset = radius - (int) Math.round(Math.sqrt(Math.max(0.0, radius * radius - d * d)));
+            }
+            int i = 0;
+            while (i < n) {
+                int color = px[j * n + i];
+                int k = i + 1;
+                while (k < n && px[j * n + k] == color) k++;
+                int x1 = Math.max(ax + i * size / n, ax + inset);
+                int x2 = Math.min(ax + k * size / n, ax + size - inset);
+                if (x2 > x1) g.fill(x1, y1, x2, y2, color);
+                i = k;
+            }
+        }
+    }
+
     private void drawCard(GuiGraphicsExtractor g, Minecraft mc, int x, int y, int w, int h) {
         LyricsHud.roundRect(g, x, y, x + w, y + h, PANEL, 14);
         int cx = x + 12, cw = w - 24;
@@ -118,7 +144,12 @@ public class SettingsScreen extends Screen {
         int art = Math.max(40, Math.min(cw, h - 170));
         int ax = cx + (cw - art) / 2, ay = y + 38;
         LyricsHud.roundRect(g, ax, ay, ax + art, ay + art, 0xFF2A1F4A, 10);
-        big(g, mc, "\u266A", ax + art / 2 - (int) (mc.font.width("\u266A") * 1.5f), ay + art / 2 - 12, 3f, 0xFF6F55B8);
+        int[] cover = Media.art();
+        if (cover != null) {
+            drawCover(g, cover, ax, ay, art, 10);
+        } else {
+            big(g, mc, "\u266A", ax + art / 2 - (int) (mc.font.width("\u266A") * 1.5f), ay + art / 2 - 12, 3f, 0xFF6F55B8);
+        }
 
         int ty = ay + art + 10;
         if (t != null) {
@@ -427,7 +458,8 @@ public class SettingsScreen extends Screen {
                 action("Re-align beat", "Redo the automatic beat guess", "Re-align", false, () -> Bpm.aligned = false);
             }
             default -> {
-                slider("Lyrics timing", "Move lyrics earlier or later", "%.0f ms", -3000, 3000, c.syncOffsetMs, v -> c.syncOffsetMs = (int) Math.round(v));
+                slider("Lyrics timing", "All songs (+ is earlier, - is later)", "%.0f ms", -3000, 3000, c.syncOffsetMs, v -> c.syncOffsetMs = (int) Math.round(v));
+                action("Reset lyrics timing", "Back to 0 ms, nothing else changes", "Reset", false, () -> { c.syncOffsetMs = 0; Config.save(); open(8); });
                 Media.Track cur = Media.track();
                 int fix = Config.songOffset(cur);
                 action("This song's timing", (fix == 0 ? "No fix yet" : (fix > 0 ? fix + " ms earlier" : (-fix) + " ms later")) + "  ([ earlier, ] later)", "Reset", false, () -> { Config.clearSongFix(Media.track()); open(8); });

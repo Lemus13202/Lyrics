@@ -24,7 +24,41 @@ public class Media {
     private static volatile String lastKey = "";
     private static Process proc;
 
+    /** Album art of the current song as a small square grid of colors (ART_N x ART_N), or null. */
+    public static final int ART_N = 48;
+    private static volatile int[] art;
+
     public static Track track() { return track; }
+    public static int[] art() { return art; }
+
+    private static void decodeArt(String b64) {
+        try {
+            byte[] bytes = java.util.Base64.getDecoder().decode(b64);
+            java.awt.image.BufferedImage img = javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(bytes));
+            if (img == null) return;
+            int n = ART_N, side = Math.min(img.getWidth(), img.getHeight());
+            int ox = (img.getWidth() - side) / 2, oy = (img.getHeight() - side) / 2;
+            int[] px = new int[n * n];
+            for (int j = 0; j < n; j++) {
+                for (int i = 0; i < n; i++) {
+                    int x0 = ox + i * side / n, x1 = Math.max(x0 + 1, ox + (i + 1) * side / n);
+                    int y0 = oy + j * side / n, y1 = Math.max(y0 + 1, oy + (j + 1) * side / n);
+                    long r = 0, g = 0, b = 0;
+                    int cnt = 0;
+                    for (int y = y0; y < y1; y++) {
+                        for (int x = x0; x < x1; x++) {
+                            int c = img.getRGB(x, y);
+                            r += (c >> 16) & 255; g += (c >> 8) & 255; b += c & 255;
+                            cnt++;
+                        }
+                    }
+                    // drop the lowest bits so neighbouring cells with almost the same color merge into one rectangle
+                    px[j * n + i] = 0xFF000000 | ((((int) (r / cnt)) & 0xF8) << 16) | ((((int) (g / cnt)) & 0xF8) << 8) | (((int) (b / cnt)) & 0xF8);
+                }
+            }
+            art = px;
+        } catch (Exception ignored) { }
+    }
 
     public static void start() {
         if (!System.getProperty("os.name", "").toLowerCase().contains("win")) return;
@@ -70,7 +104,9 @@ public class Media {
                 lastKey = key;
                 Lyrics.load(t.title(), t.artist(), dur);
                 Bpm.lookup(t.title(), t.artist(), dur);
+                art = null;
             }
+            if (o.has("art")) decodeArt(o.get("art").getAsString());
         } catch (Exception ignored) { }
     }
 }
