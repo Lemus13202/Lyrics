@@ -27,9 +27,12 @@ public class Media {
     /** Album art of the current song as a small square grid of colors (ART_N x ART_N), or null. */
     public static final int ART_N = 48;
     private static volatile int[] art;
+    private static volatile String artNote = "";
 
     public static Track track() { return track; }
     public static int[] art() { return art; }
+    /** Why there is no cover (shown in the menu card), or an empty string. */
+    public static String artNote() { return artNote; }
 
     private static void decodeArt(String b64) {
         try {
@@ -105,8 +108,10 @@ public class Media {
                 Lyrics.load(t.title(), t.artist(), dur);
                 Bpm.lookup(t.title(), t.artist(), dur);
                 art = null;
+                artNote = "loading";
             }
-            if (o.has("art")) decodeArt(o.get("art").getAsString());
+            if (o.has("arterr")) artNote = o.get("arterr").getAsString();
+            if (o.has("art")) { decodeArt(o.get("art").getAsString()); artNote = art == null ? "could not read the image" : ""; }
         } catch (Exception ignored) { }
     }
 }
