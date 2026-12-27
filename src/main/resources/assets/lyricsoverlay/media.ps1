@@ -4,21 +4,24 @@ $asTask = ([System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object {
 function Await($op, $type) { $t = $asTask.MakeGenericMethod($type).Invoke($null, @($op)); $t.Wait(-1) | Out-Null; $t.Result }
 [void][Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager, Windows.Media.Control, ContentType = WindowsRuntime]
 [void][Windows.Media.Control.GlobalSystemMediaTransportControlsSessionMediaProperties, Windows.Media.Control, ContentType = WindowsRuntime]
-[void][Windows.Storage.Streams.DataReader, Windows.Storage.Streams, ContentType = WindowsRuntime]
 [void][Windows.Storage.Streams.IRandomAccessStreamWithContentType, Windows.Storage.Streams, ContentType = WindowsRuntime]
 function GetArt($props) {
   try {
-    if ($props.Thumbnail -eq $null) { return $null }
+    if ($props.Thumbnail -eq $null) { $script:artErr = 'player gave no cover'; return $null }
     $stream = Await ($props.Thumbnail.OpenReadAsync()) ([Windows.Storage.Streams.IRandomAccessStreamWithContentType])
-    $size = [uint32]$stream.Size
-    if ($size -le 0 -or $size -gt 4000000) { return $null }
-    $reader = New-Object Windows.Storage.Streams.DataReader($stream)
-    [void](Await ($reader.LoadAsync($size)) ([uint32]))
-    $bytes = New-Object byte[] $size
-    $reader.ReadBytes($bytes)
-    return [Convert]::ToBase64String($bytes)
-  } catch { return $null }
+    $net = [System.IO.WindowsRuntimeStreamExtensions]::AsStreamForRead($stream)
+    $ms = New-Object System.IO.MemoryStream
+    $net.CopyTo($ms)
+    $net.Dispose()
+    if ($ms.Length -le 0 -or $ms.Length -gt 4000000) { $script:artErr = 'cover empty or too big'; return $null }
+    return [Convert]::ToBase64String($ms.ToArray())
+  } catch {
+    $script:artErr = ('' + $_.Exception.Message)
+    if ($script:artErr.Length -gt 90) { $script:artErr = $script:artErr.Substring(0, 90) }
+    return $null
+  }
 }
+$artErr = ''
 $artKey = ''
 $artTries = 0
 $mgr = Await ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager]::RequestAsync()) ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager])
@@ -37,7 +40,10 @@ while ($true) {
         $artTries++
         $b64 = GetArt $p
         if ($b64) { $o['art'] = $b64; $artKey = $key; $artTries = 0 }
-        elseif ($artTries -ge 8) { $artKey = $key; $artTries = 0 }
+        else {
+          $o['arterr'] = $artErr
+          if ($artTries -ge 20) { $artKey = $key; $artTries = 0 }
+        }
       }
       Write-Output ($o | ConvertTo-Json -Compress -Depth 3)
     } else { Write-Output '{"none":true}' }
