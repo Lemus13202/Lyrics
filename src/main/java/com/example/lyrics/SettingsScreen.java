@@ -166,7 +166,17 @@ public class SettingsScreen extends Screen {
             String status = Lyrics.lines().isEmpty() ? (Lyrics.status().isEmpty() ? "Looking for lyrics" : Lyrics.status()) : "Synced lyrics";
             g.text(mc.font, fit(mc, status, cw), cx, by + 20, Lyrics.lines().isEmpty() ? GRAY : 0xFF55E08A, false);
             if (Bpm.found > 0f) g.text(mc.font, "BPM " + Math.round(Bpm.found), cx, by + 31, DIM, false);
-            if (Media.art() == null && !Media.artNote().isEmpty()) g.text(mc.font, fit(mc, "Cover: " + Media.artNote(), cw), cx, by + 42, DIM, false);
+            if (Media.art() == null && !Media.artNote().isEmpty()) {
+                String note = "Cover: " + Media.artNote();
+                int line = 0;
+                while (!note.isEmpty() && line < 3) {
+                    int cut = note.length();
+                    while (cut > 1 && mc.font.width(note.substring(0, cut)) > cw) cut--;
+                    g.text(mc.font, note.substring(0, cut), cx, by + 42 + line * 10, DIM, false);
+                    note = note.substring(cut);
+                    line++;
+                }
+            }
         } else {
             g.text(mc.font, "Open Spotify or YouTube", cx, ty, GRAY, false);
         }

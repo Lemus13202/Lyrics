@@ -35,8 +35,18 @@ public class Media {
     public static String artNote() { return artNote; }
 
     private static void decodeArt(String b64) {
+        try { decodeBytes(java.util.Base64.getDecoder().decode(b64)); } catch (Exception ignored) { }
+    }
+
+    /** Cover found on the web instead of through Windows; only used when Windows gave none. */
+    static void coverFromWeb(String key, byte[] bytes) {
+        if (art != null || !key.equals(lastKey)) return;
+        decodeBytes(bytes);
+        if (art != null) artNote = "";
+    }
+
+    private static void decodeBytes(byte[] bytes) {
         try {
-            byte[] bytes = java.util.Base64.getDecoder().decode(b64);
             java.awt.image.BufferedImage img = javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(bytes));
             if (img == null) return;
             int n = ART_N, side = Math.min(img.getWidth(), img.getHeight());
@@ -109,6 +119,7 @@ public class Media {
                 Bpm.lookup(t.title(), t.artist(), dur);
                 art = null;
                 artNote = "loading";
+                Cover.fetch(t.title(), t.artist(), dur);
             }
             if (o.has("arterr")) artNote = o.get("arterr").getAsString();
             if (o.has("art")) { decodeArt(o.get("art").getAsString()); artNote = art == null ? "could not read the image" : ""; }
